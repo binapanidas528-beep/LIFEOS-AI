@@ -360,7 +360,7 @@ Future<void> initializeVoice() async {
     try {
       final response = await http.post(
         Uri.parse(
-          'https://didactic-space-orbit-jr767q6575vghqgwq-8000.app.github.dev/chat',
+          'https://lifeos-ai-gekn.onrender.com/chat',
         ),
         headers: {
           'Content-Type': 'application/json',
@@ -393,7 +393,7 @@ Future<void> initializeVoice() async {
 
       setState(() {
         messages.add({
-          'text': 'कनेक्शन में समस्या है। कृपया दोबारा कोशिश करें।',
+          'text': 'कनेक्शन में समस्या: $e',
           'type': 'ai',
         });
       });
