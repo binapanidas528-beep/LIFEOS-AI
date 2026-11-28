@@ -1,4 +1,5 @@
 import os
+import logging
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -51,9 +52,8 @@ def chat(request: ChatRequest):
         return {"reply": response.text}
 
     except Exception:
-    import logging
-    logging.exception("GEMINI API ERROR")
-    raise HTTPException(
-        status_code=500,
-        detail="AI service is temporarily unavailable"
-    )
+        logging.exception("GEMINI API ERROR")
+        raise HTTPException(
+            status_code=500,
+            detail="AI service is temporarily unavailable"
+        )
