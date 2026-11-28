@@ -51,7 +51,9 @@ def chat(request: ChatRequest):
         return {"reply": response.text}
 
     except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="AI service is temporarily unavailable"
-        )
+    import logging
+    logging.exception("GEMINI API ERROR")
+    raise HTTPException(
+        status_code=500,
+        detail="AI service is temporarily unavailable"
+    )
