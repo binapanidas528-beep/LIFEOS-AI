@@ -1,0 +1,511 @@
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:flutter_tts/flutter_tts.dart';
+void main() {
+  runApp(const LifeOSApp());
+}
+
+class LifeOSApp extends StatelessWidget {
+  const LifeOSApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'LIFEOS AI',
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        primarySwatch: Colors.deepPurple,
+        scaffoldBackgroundColor: const Color(0xFF101126),
+        useMaterial3: true,
+      ),
+      home: const HomeScreen(),
+    );
+  }
+}
+
+final Map<String, Map<String, String>> translations = {
+  'English': {
+    'welcome': 'Welcome to LIFEOS AI',
+    'subtitle': 'Your personal AI life assistant',
+    'ready': 'Your future starts here!',
+    'description': 'Learn, create, grow and manage your life with AI.',
+    'chat': 'Chat with AI',
+    'tools': 'Explore Your Tools',
+    'earn': 'Earn Money',
+    'creator': 'Creator Studio',
+    'teacher': 'AI Teacher',
+    'money': 'Smart Money',
+    'mission': 'Daily Missions',
+    'business': 'Business Ideas',
+    'chatTitle': 'LIFEOS AI Chat',
+    'hint': 'Type your message...',
+    'send': 'Send',
+    'reply': 'Hello! I am LIFEOS AI.',
+  },
+  'Hindi': {
+    'welcome': 'LIFEOS AI में आपका स्वागत है',
+    'subtitle': 'आपका व्यक्तिगत AI जीवन सहायक',
+    'ready': 'आपका भविष्य यहाँ से शुरू होता है!',
+    'description': 'AI के साथ सीखें, बनाएँ और आगे बढ़ें।',
+    'chat': 'AI से बात करें',
+    'tools': 'अपने टूल्स देखें',
+    'earn': 'पैसे कमाएँ',
+    'creator': 'क्रिएटर स्टूडियो',
+    'teacher': 'AI शिक्षक',
+    'money': 'स्मार्ट मनी',
+    'mission': 'दैनिक मिशन',
+    'business': 'बिजनेस आइडिया',
+    'chatTitle': 'LIFEOS AI चैट',
+    'hint': 'अपना संदेश लिखें...',
+    'send': 'भेजें',
+    'reply': 'नमस्ते! मैं LIFEOS AI हूँ।',
+  },
+  'Odia': {
+    'welcome': 'LIFEOS AI କୁ ସ୍ୱାଗତ',
+    'subtitle': 'ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ AI ସହାୟକ',
+    'ready': 'ଆପଣଙ୍କ ଭବିଷ୍ୟତ ଏଠାରୁ ଆରମ୍ଭ!',
+    'description': 'AI ସହିତ ଶିଖନ୍ତୁ, ତିଆରି କରନ୍ତୁ ଓ ଆଗକୁ ବଢ଼ନ୍ତୁ।',
+    'chat': 'AI ସହିତ କଥା ହୁଅନ୍ତୁ',
+    'tools': 'ଆପଣଙ୍କ ଟୁଲ୍ସ',
+    'earn': 'ଟଙ୍କା ରୋଜଗାର',
+    'creator': 'କ୍ରିଏଟର ଷ୍ଟୁଡିଓ',
+    'teacher': 'AI ଶିକ୍ଷକ',
+    'money': 'ସ୍ମାର୍ଟ ମନି',
+    'mission': 'ଦୈନିକ ମିଶନ',
+    'business': 'ବ୍ୟବସାୟ ଧାରଣା',
+    'chatTitle': 'LIFEOS AI ଚାଟ୍',
+    'hint': 'ଆପଣଙ୍କ ମେସେଜ୍ ଲେଖନ୍ତୁ...',
+    'send': 'ପଠାନ୍ତୁ',
+    'reply': 'ନମସ୍କାର! ମୁଁ LIFEOS AI।',
+  },
+  'Bengali': {
+    'welcome': 'LIFEOS AI-তে স্বাগতম',
+    'subtitle': 'আপনার ব্যক্তিগত AI সহকারী',
+    'ready': 'আপনার ভবিষ্যৎ এখান থেকেই শুরু!',
+    'description': 'AI দিয়ে শিখুন, তৈরি করুন এবং এগিয়ে যান।',
+    'chat': 'AI-এর সাথে কথা বলুন',
+    'tools': 'আপনার টুলস',
+    'earn': 'অর্থ উপার্জন',
+    'creator': 'ক্রিয়েটর স্টুডিও',
+    'teacher': 'AI শিক্ষক',
+    'money': 'স্মার্ট মানি',
+    'mission': 'দৈনিক মিশন',
+    'business': 'ব্যবসার ধারণা',
+    'chatTitle': 'LIFEOS AI চ্যাট',
+    'hint': 'আপনার বার্তা লিখুন...',
+    'send': 'পাঠান',
+    'reply': 'নমস্কার! আমি LIFEOS AI।',
+  },
+};
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String selectedLanguage = 'Hindi';
+
+  String t(String key) {
+    return translations[selectedLanguage]?[key] ??
+        translations['English']![key]!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'LIFEOS AI',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: const Color(0xFF292C65),
+        actions: [
+          DropdownButton<String>(
+            value: selectedLanguage,
+            dropdownColor: const Color(0xFF292C65),
+            underline: const SizedBox(),
+            style: const TextStyle(color: Colors.white),
+            icon: const Icon(Icons.language, color: Colors.white),
+            items: const [
+              DropdownMenuItem(value: 'Hindi', child: Text('हिंदी')),
+              DropdownMenuItem(value: 'Odia', child: Text('ଓଡ଼ିଆ')),
+              DropdownMenuItem(value: 'English', child: Text('English')),
+              DropdownMenuItem(value: 'Bengali', child: Text('বাংলা')),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                setState(() {
+                  selectedLanguage = value;
+                });
+              }
+            },
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t('welcome'),
+              style: const TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(t('subtitle')),
+            const SizedBox(height: 25),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF7659F5),
+                    Color(0xFF292C65),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(25),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.auto_awesome, size: 40),
+                  const SizedBox(height: 15),
+                  Text(
+                    t('ready'),
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(t('description')),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ChatScreen(
+                            language: selectedLanguage,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.chat),
+                    label: Text(t('chat')),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 30),
+            Text(
+              t('tools'),
+              style: const TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 18),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 13,
+              mainAxisSpacing: 13,
+              childAspectRatio: 1.15,
+              children: [
+                FeatureCard(icon: Icons.lightbulb, title: t('earn')),
+                FeatureCard(icon: Icons.palette, title: t('creator')),
+                FeatureCard(icon: Icons.school, title: t('teacher')),
+                FeatureCard(
+                  icon: Icons.account_balance_wallet,
+                  title: t('money'),
+                ),
+                FeatureCard(icon: Icons.flag, title: t('mission')),
+                FeatureCard(icon: Icons.business, title: t('business')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FeatureCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const FeatureCard({
+    super.key,
+    required this.icon,
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF222447),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 35, color: const Color(0xFFAA98FF)),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ChatScreen extends StatefulWidget {
+  final String language;
+
+  const ChatScreen({
+    super.key,
+    required this.language,
+  });
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final TextEditingController messageController =
+      TextEditingController();
+
+  final List<Map<String, String>> messages = [];
+
+  bool isLoading = false;
+late stt.SpeechToText speech;
+final FlutterTts flutterTts = FlutterTts();
+bool isListening = false;
+  String get chatText {
+    return translations[widget.language]?['chatTitle'] ??
+        'LIFEOS AI Chat';
+  }
+@override
+void initState() {
+  super.initState();
+  speech = stt.SpeechToText();
+  initializeVoice();
+}
+Future<void> startListening() async {
+  if (!speech.isAvailable || isLoading) return;
+
+  setState(() {
+    isListening = true;
+  });
+
+  await speech.listen(
+    onResult: (result) {
+      if (!mounted) return;
+
+      setState(() {
+        messageController.text = result.recognizedWords;
+      });
+    },
+  );
+}
+
+Future<void> stopListening() async {
+  await speech.stop();
+
+  if (!mounted) return;
+
+  setState(() {
+    isListening = false;
+  });
+}
+Future<void> initializeVoice() async {
+  await speech.initialize();
+}
+  Future<void> sendMessage() async {
+    final message = messageController.text.trim();
+
+    if (message.isEmpty || isLoading) return;
+
+    setState(() {
+      messages.add({
+        'text': message,
+        'type': 'user',
+      });
+      isLoading = true;
+    });
+
+    messageController.clear();
+
+    try {
+      final response = await http.post(
+        Uri.parse(
+          'https://didactic-space-orbit-jr767q6575vghqgwq-8000.app.github.dev/chat',
+        ),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'message': message,
+          'language': widget.language,
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        setState(() {
+          messages.add({
+            'text': data['reply']?.toString() ?? 'कोई जवाब नहीं मिला।',
+            'type': 'ai',
+          });
+        });
+      } else {
+        setState(() {
+          messages.add({
+            'text': 'Server Error: ${data['detail'] ?? response.statusCode}',
+            'type': 'ai',
+          });
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        messages.add({
+          'text': 'कनेक्शन में समस्या है। कृपया दोबारा कोशिश करें।',
+          'type': 'ai',
+        });
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(chatText),
+        backgroundColor: const Color(0xFF292C65),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: messages.isEmpty
+                ? const Center(
+                    child: Text(
+                      'LIFEOS AI is ready to chat!',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(15),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final item = messages[index];
+                      final isUser = item['type'] == 'user';
+
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          padding: const EdgeInsets.all(13),
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                MediaQuery.of(context).size.width * 0.8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? const Color(0xFF7659F5)
+                                : const Color(0xFF292C65),
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Text(item['text'] ?? ''),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: messageController,
+                    decoration: InputDecoration(
+                      hintText:
+                          translations[widget.language]?['hint'] ??
+                              'Type your message...',
+                      filled: true,
+                      fillColor: const Color(0xFF222447),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(25),
+                      ),
+                    ),
+                    onSubmitted: (_) => sendMessage(),
+                  ),
+                ),IconButton(
+  onPressed: isLoading
+      ? null
+      : (isListening ? stopListening : startListening),
+  icon: Icon(
+    isListening ? Icons.mic : Icons.mic_none,
+    color: isListening ? Colors.redAccent : const Color(0xFFAA98FF),
+  ),
+),
+const SizedBox(width: 4),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: isLoading ? null : sendMessage,
+                  icon: const Icon(
+                    Icons.send,
+                    color: Color(0xFFAA98FF),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
