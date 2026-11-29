@@ -302,6 +302,8 @@ class _ChatScreenState extends State<ChatScreen> {
 late stt.SpeechToText speech;
 final FlutterTts flutterTts = FlutterTts();
 bool isListening = false;
+  bool isLiveVoiceChat = false;
+  bool isLiveListening = false;
   String get chatText {
     return translations[widget.language]?['chatTitle'] ??
         'LIFEOS AI Chat';
@@ -339,9 +341,17 @@ Future<void> stopListening() async {
     isListening = false;
   });
 }
+
+
 Future<void> initializeVoice() async {
   await speech.initialize();
+
+  await flutterTts.awaitSpeakCompletion(true);
+  await flutterTts.setSpeechRate(0.45);
+  await flutterTts.setVolume(1.0);
+  await flutterTts.setPitch(1.0);
 }
+
   Future<void> sendMessage() async {
     final message = messageController.text.trim();
 
@@ -406,6 +416,87 @@ Future<void> initializeVoice() async {
     }
   }
 
+   Future<void> speakAIReply(String text) async {
+    String voiceLanguage = 'hi-IN';
+
+    switch (widget.language) {
+      case 'English':
+        voiceLanguage = 'en-IN';
+        break;
+      case 'Hindi':
+        voiceLanguage = 'hi-IN';
+        break;
+      case 'Odia':
+        voiceLanguage = 'or-IN';
+        break;
+      case 'Bengali':
+        voiceLanguage = 'bn-IN';
+        break;
+    }
+
+    await flutterTts.setLanguage(voiceLanguage);
+    await flutterTts.speak(text);
+  }
+  Future<void> startLiveVoiceChat() async {
+    await speech.stop();
+    await flutterTts.stop();
+
+    if (!mounted) return;
+
+    setState(() {
+        isLiveVoiceChat = true;
+        isLiveListening = true;
+    });
+
+    await speech.listen(
+      localeId: widget.language == 'Hindi'
+          ? 'hi_IN'
+          : widget.language == 'English'
+              ? 'en_IN'
+              : widget.language == 'Odia'
+                  ? 'or_IN'
+                  : 'bn_IN',
+      onResult: (result) async {
+        if (!result.finalResult || !mounted) return;
+
+        messageController.text = result.recognizedWords;
+
+        await speech.stop();
+
+        if (!mounted) return;
+
+        setState(() {
+          isLiveListening = false;
+        });
+
+        final previousMessageCount = messages.length;
+        await sendMessage();
+
+        if (mounted &&
+            isLiveVoiceChat &&
+            messages.length >= previousMessageCount + 2 &&
+            messages.last['type'] == 'ai') {
+          final reply = messages.last['text'] ?? '';
+          if (reply.isNotEmpty) {
+            await speakAIReply(reply);
+          }
+          if (mounted && isLiveVoiceChat) {
+            await startLiveVoiceChat();
+          }
+        }
+      },
+    );
+  }
+  Future<void> stopLiveVoiceChat() async {
+    isLiveVoiceChat = false;
+    await speech.stop();
+    await flutterTts.stop();
+    if (!mounted) return;
+    setState(() {
+      isLiveListening = false;
+    });
+  }
+
   @override
   void dispose() {
     messageController.dispose();
@@ -418,6 +509,13 @@ Future<void> initializeVoice() async {
       appBar: AppBar(
         title: Text(chatText),
         backgroundColor: const Color(0xFF292C65),
+        actions: [
+          IconButton(
+            tooltip: "Live Voice Chat",
+            onPressed: isLiveVoiceChat ? stopLiveVoiceChat : startLiveVoiceChat,
+            icon: Icon(isLiveListening ? Icons.mic : Icons.record_voice_over, color: const Color(0xFFAA98FF)),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -425,7 +523,7 @@ Future<void> initializeVoice() async {
             child: messages.isEmpty
                 ? const Center(
                     child: Text(
-                      'LIFEOS AI is ready to chat!',
+                     'LIFEOS AI is ready to chat!',
                       style: TextStyle(fontSize: 18),
                     ),
                   )
