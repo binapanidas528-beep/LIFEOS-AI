@@ -344,7 +344,16 @@ Future<void> stopListening() async {
 
 
 Future<void> initializeVoice() async {
-  await speech.initialize();
+  final available = await speech.initialize(
+    onError: (error) {
+      debugPrint('LIFEOS Speech Error: ${error.errorMsg}');
+    },
+    onStatus: (status) {
+      debugPrint('LIFEOS Speech Status: $status');
+    },
+  );
+
+  debugPrint('LIFEOS Speech Available: $available');
 
   await flutterTts.awaitSpeakCompletion(true);
   await flutterTts.setSpeechRate(0.45);
@@ -517,15 +526,21 @@ Future<void> startLiveVoiceChat() async {
   }
 }
 
-  Future<void> stopLiveVoiceChat() async {
-    isLiveVoiceChat = false;
-    await speech.stop();
-    await flutterTts.stop();
-    if (!mounted) return;
-    setState(() {
-      isLiveListening = false;
-    });
-  }
+
+
+Future<void> stopLiveVoiceChat() async {
+  isLiveVoiceChat = false;
+  await speech.stop();
+  await flutterTts.stop();
+
+  if (!mounted) return;
+
+  setState(() {
+    isLiveListening = false;
+  });
+}
+
+
 
   @override
   void dispose() {
