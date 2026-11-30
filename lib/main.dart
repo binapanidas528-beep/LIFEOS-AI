@@ -437,15 +437,30 @@ Future<void> initializeVoice() async {
     await flutterTts.setLanguage(voiceLanguage);
     await flutterTts.speak(text);
   }
-  Future<void> startLiveVoiceChat() async {
+
+Future<void> startLiveVoiceChat() async {
+  try {
     await speech.stop();
     await flutterTts.stop();
 
     if (!mounted) return;
 
+    // Speech Recognition ko dobara initialize karo
+    final available = await speech.initialize();
+
+    if (!available) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Speech Recognition उपलब्ध नहीं है।'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
-        isLiveVoiceChat = true;
-        isLiveListening = true;
+      isLiveVoiceChat = true;
+      isLiveListening = true;
     });
 
     await speech.listen(
@@ -477,16 +492,31 @@ Future<void> initializeVoice() async {
             messages.length >= previousMessageCount + 2 &&
             messages.last['type'] == 'ai') {
           final reply = messages.last['text'] ?? '';
+
           if (reply.isNotEmpty) {
             await speakAIReply(reply);
           }
+
           if (mounted && isLiveVoiceChat) {
             await startLiveVoiceChat();
           }
         }
       },
     );
+  } catch (e) {
+    if (!mounted) return;
+
+    setState(() {
+      isLiveVoiceChat = false;
+      isLiveListening = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Voice Error: $e')),
+    );
   }
+}
+
   Future<void> stopLiveVoiceChat() async {
     isLiveVoiceChat = false;
     await speech.stop();
