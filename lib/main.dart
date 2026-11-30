@@ -344,6 +344,8 @@ class _ChatScreenState extends State<ChatScreen> {
     await flutterTts.setSpeechRate(0.45);
     await flutterTts.setVolume(1.0);
     await flutterTts.setPitch(1.0);
+    final voices = await flutterTts.getVoices;
+    debugPrint('LIFEOS AVAILABLE VOICES: $voices');
   }
 
   Future<void> sendMessage() async {
@@ -414,12 +416,48 @@ class _ChatScreenState extends State<ChatScreen> {
         voiceLanguage = 'bn-IN';
         break;
     }
+
+    if (!mounted) return;
+
     setState(() {
       isSpeaking = true;
     });
 
-    await flutterTts.setLanguage(voiceLanguage);
-    await flutterTts.speak(text);
+    try {
+      await flutterTts.setLanguage(voiceLanguage);
+
+      final voices = await flutterTts.getVoices;
+
+      final matchingVoices = (voices as List).where((voice) {
+        final locale = (voice['locale'] ?? '').toString().toLowerCase();
+
+        return locale == voiceLanguage.toLowerCase() ||
+            locale.startsWith(voiceLanguage.substring(0, 2).toLowerCase());
+      }).toList();
+
+      if (matchingVoices.isNotEmpty) {
+        final maleVoices = matchingVoices.where((voice) {
+          final gender = (voice['gender'] ?? '').toString().toLowerCase();
+          final name = (voice['name'] ?? '').toString().toLowerCase();
+
+          return gender == 'male' || name.contains('male');
+        }).toList();
+
+        final selectedVoice = maleVoices.isNotEmpty
+            ? maleVoices.first
+            : matchingVoices.first;
+
+        await flutterTts.setVoice({
+          'name': selectedVoice['name'].toString(),
+          'locale': selectedVoice['locale'].toString(),
+        });
+      }
+
+      await flutterTts.speak(text);
+    } catch (e) {
+      debugPrint('LIFEOS Voice Selection Error: $e');
+      await flutterTts.speak(text);
+    }
 
     if (mounted) {
       setState(() {
