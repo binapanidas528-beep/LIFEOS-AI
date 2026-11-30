@@ -1,9 +1,10 @@
-
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
+
 void main() {
   runApp(const LifeOSApp());
 }
@@ -157,10 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(
               t('welcome'),
-              style: const TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             Text(t('subtitle')),
@@ -170,10 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(25),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF7659F5),
-                    Color(0xFF292C65),
-                  ],
+                  colors: [Color(0xFF7659F5), Color(0xFF292C65)],
                 ),
                 borderRadius: BorderRadius.circular(25),
               ),
@@ -197,9 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => ChatScreen(
-                            language: selectedLanguage,
-                          ),
+                          builder: (context) =>
+                              ChatScreen(language: selectedLanguage),
                         ),
                       );
                     },
@@ -212,10 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 30),
             Text(
               t('tools'),
-              style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 18),
             GridView.count(
@@ -248,11 +239,7 @@ class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  const FeatureCard({
-    super.key,
-    required this.icon,
-    required this.title,
-  });
+  const FeatureCard({super.key, required this.icon, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -283,83 +270,81 @@ class FeatureCard extends StatelessWidget {
 class ChatScreen extends StatefulWidget {
   final String language;
 
-  const ChatScreen({
-    super.key,
-    required this.language,
-  });
+  const ChatScreen({super.key, required this.language});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final TextEditingController messageController =
-      TextEditingController();
+  final TextEditingController messageController = TextEditingController();
 
   final List<Map<String, String>> messages = [];
 
   bool isLoading = false;
-late stt.SpeechToText speech;
-final FlutterTts flutterTts = FlutterTts();
-bool isListening = false;
+  late stt.SpeechToText speech;
+  final FlutterTts flutterTts = FlutterTts();
+  bool isListening = false;
   bool isLiveVoiceChat = false;
   bool isLiveListening = false;
+  bool isSpeaking = false;
+  bool showLiveVoiceScreen = false;
   String get chatText {
-    return translations[widget.language]?['chatTitle'] ??
-        'LIFEOS AI Chat';
+    return translations[widget.language]?['chatTitle'] ?? 'LIFEOS AI Chat';
   }
-@override
-void initState() {
-  super.initState();
-  speech = stt.SpeechToText();
-  initializeVoice();
-}
-Future<void> startListening() async {
-  if (!speech.isAvailable || isLoading) return;
 
-  setState(() {
-    isListening = true;
-  });
+  @override
+  void initState() {
+    super.initState();
+    speech = stt.SpeechToText();
+    initializeVoice();
+  }
 
-  await speech.listen(
-    onResult: (result) {
-      if (!mounted) return;
+  Future<void> startListening() async {
+    if (!speech.isAvailable || isLoading) return;
 
-      setState(() {
-        messageController.text = result.recognizedWords;
-      });
-    },
-  );
-}
+    setState(() {
+      isListening = true;
+    });
 
-Future<void> stopListening() async {
-  await speech.stop();
+    await speech.listen(
+      onResult: (result) {
+        if (!mounted) return;
 
-  if (!mounted) return;
+        setState(() {
+          messageController.text = result.recognizedWords;
+        });
+      },
+    );
+  }
 
-  setState(() {
-    isListening = false;
-  });
-}
+  Future<void> stopListening() async {
+    await speech.stop();
 
+    if (!mounted) return;
 
-Future<void> initializeVoice() async {
-  final available = await speech.initialize(
-    onError: (error) {
-      debugPrint('LIFEOS Speech Error: ${error.errorMsg}');
-    },
-    onStatus: (status) {
-      debugPrint('LIFEOS Speech Status: $status');
-    },
-  );
+    setState(() {
+      isListening = false;
+    });
+  }
 
-  debugPrint('LIFEOS Speech Available: $available');
+  Future<void> initializeVoice() async {
+    final available = await speech.initialize(
+      onError: (error) {
+        debugPrint('LIFEOS Speech Error: ${error.errorMsg}');
+      },
+      onStatus: (status) {
+        debugPrint('LIFEOS Speech Status: $status');
+      },
+    );
 
-  await flutterTts.awaitSpeakCompletion(true);
-  await flutterTts.setSpeechRate(0.45);
-  await flutterTts.setVolume(1.0);
-  await flutterTts.setPitch(1.0);
-}
+    debugPrint('LIFEOS Speech Available: $available');
+
+    await flutterTts.awaitSpeakCompletion(true);
+    await flutterTts.setSpeechRate(0.45);
+    await flutterTts.setVolume(1.0);
+    await flutterTts.setPitch(1.0);
+  }
 
   Future<void> sendMessage() async {
     final message = messageController.text.trim();
@@ -367,10 +352,7 @@ Future<void> initializeVoice() async {
     if (message.isEmpty || isLoading) return;
 
     setState(() {
-      messages.add({
-        'text': message,
-        'type': 'user',
-      });
+      messages.add({'text': message, 'type': 'user'});
       isLoading = true;
     });
 
@@ -378,16 +360,9 @@ Future<void> initializeVoice() async {
 
     try {
       final response = await http.post(
-        Uri.parse(
-          'https://lifeos-ai-gekn.onrender.com/chat',
-        ),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'message': message,
-          'language': widget.language,
-        }),
+        Uri.parse('https://lifeos-ai-gekn.onrender.com/chat'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'message': message, 'language': widget.language}),
       );
 
       final data = jsonDecode(response.body);
@@ -411,10 +386,7 @@ Future<void> initializeVoice() async {
       if (!mounted) return;
 
       setState(() {
-        messages.add({
-          'text': 'कनेक्शन में समस्या: $e',
-          'type': 'ai',
-        });
+        messages.add({'text': 'कनेक्शन में समस्या: $e', 'type': 'ai'});
       });
     } finally {
       if (mounted) {
@@ -425,7 +397,7 @@ Future<void> initializeVoice() async {
     }
   }
 
-   Future<void> speakAIReply(String text) async {
+  Future<void> speakAIReply(String text) async {
     String voiceLanguage = 'hi-IN';
 
     switch (widget.language) {
@@ -442,105 +414,107 @@ Future<void> initializeVoice() async {
         voiceLanguage = 'bn-IN';
         break;
     }
+    setState(() {
+      isSpeaking = true;
+    });
 
     await flutterTts.setLanguage(voiceLanguage);
     await flutterTts.speak(text);
+
+    if (mounted) {
+      setState(() {
+        isSpeaking = false;
+      });
+    }
   }
 
-Future<void> startLiveVoiceChat() async {
-  try {
+  Future<void> startLiveVoiceChat() async {
+    try {
+      await speech.stop();
+      await flutterTts.stop();
+
+      if (!mounted) return;
+
+      // Speech Recognition ko dobara initialize karo
+      final available = await speech.initialize();
+
+      if (!available) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Speech Recognition उपलब्ध नहीं है।')),
+        );
+        return;
+      }
+
+      setState(() {
+        isLiveVoiceChat = true;
+        isLiveListening = true;
+      });
+
+      await speech.listen(
+        localeId: widget.language == 'Hindi'
+            ? 'hi_IN'
+            : widget.language == 'English'
+            ? 'en_IN'
+            : widget.language == 'Odia'
+            ? 'or_IN'
+            : 'bn_IN',
+        onResult: (result) async {
+          if (!result.finalResult || !mounted) return;
+
+          messageController.text = result.recognizedWords;
+
+          await speech.stop();
+
+          if (!mounted) return;
+
+          setState(() {
+            isLiveListening = false;
+          });
+
+          final previousMessageCount = messages.length;
+          await sendMessage();
+
+          if (mounted &&
+              isLiveVoiceChat &&
+              messages.length >= previousMessageCount + 2 &&
+              messages.last['type'] == 'ai') {
+            final reply = messages.last['text'] ?? '';
+
+            if (reply.isNotEmpty) {
+              await speakAIReply(reply);
+            }
+
+            if (mounted && isLiveVoiceChat) {
+              await startLiveVoiceChat();
+            }
+          }
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLiveVoiceChat = false;
+        isLiveListening = false;
+      });
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Voice Error: $e')));
+    }
+  }
+
+  Future<void> stopLiveVoiceChat() async {
+    isLiveVoiceChat = false;
     await speech.stop();
     await flutterTts.stop();
 
     if (!mounted) return;
 
-    // Speech Recognition ko dobara initialize karo
-    final available = await speech.initialize();
-
-    if (!available) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Speech Recognition उपलब्ध नहीं है।'),
-        ),
-      );
-      return;
-    }
-
     setState(() {
-      isLiveVoiceChat = true;
-      isLiveListening = true;
-    });
-
-    await speech.listen(
-      localeId: widget.language == 'Hindi'
-          ? 'hi_IN'
-          : widget.language == 'English'
-              ? 'en_IN'
-              : widget.language == 'Odia'
-                  ? 'or_IN'
-                  : 'bn_IN',
-      onResult: (result) async {
-        if (!result.finalResult || !mounted) return;
-
-        messageController.text = result.recognizedWords;
-
-        await speech.stop();
-
-        if (!mounted) return;
-
-        setState(() {
-          isLiveListening = false;
-        });
-
-        final previousMessageCount = messages.length;
-        await sendMessage();
-
-        if (mounted &&
-            isLiveVoiceChat &&
-            messages.length >= previousMessageCount + 2 &&
-            messages.last['type'] == 'ai') {
-          final reply = messages.last['text'] ?? '';
-
-          if (reply.isNotEmpty) {
-            await speakAIReply(reply);
-          }
-
-          if (mounted && isLiveVoiceChat) {
-            await startLiveVoiceChat();
-          }
-        }
-      },
-    );
-  } catch (e) {
-    if (!mounted) return;
-
-    setState(() {
-      isLiveVoiceChat = false;
       isLiveListening = false;
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Voice Error: $e')),
-    );
   }
-}
-
-
-
-Future<void> stopLiveVoiceChat() async {
-  isLiveVoiceChat = false;
-  await speech.stop();
-  await flutterTts.stop();
-
-  if (!mounted) return;
-
-  setState(() {
-    isLiveListening = false;
-  });
-}
-
-
 
   @override
   void dispose() {
@@ -550,6 +524,97 @@ Future<void> stopLiveVoiceChat() async {
 
   @override
   Widget build(BuildContext context) {
+    if (showLiveVoiceScreen) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF101126),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF101126),
+          elevation: 0,
+          title: const Text('LIFEOS AI Voice'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              await stopLiveVoiceChat();
+              if (mounted) {
+                setState(() {
+                  showLiveVoiceScreen = false;
+                });
+              }
+            },
+          ),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 500),
+                width: isSpeaking ? 190 : 160,
+                height: isSpeaking ? 190 : 160,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFFAA98FF),
+                      Color(0xFF7659F5),
+                      Color(0xFF292C65),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7659F5).withOpacity(0.5),
+                      blurRadius: isSpeaking ? 45 : 20,
+                      spreadRadius: isSpeaking ? 12 : 4,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.graphic_eq,
+                  color: Colors.white,
+                  size: 75,
+                ),
+              ),
+              const SizedBox(height: 45),
+              Text(
+                isSpeaking
+                    ? 'LIFEOS AI बोल रहा है...'
+                    : isLiveListening
+                    ? 'मैं सुन रहा हूँ...'
+                    : 'Voice Chat बंद है',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 50),
+              IconButton(
+                onPressed: () async {
+                  if (isLiveVoiceChat) {
+                    await stopLiveVoiceChat();
+                  } else {
+                    await startLiveVoiceChat();
+                  }
+                },
+                iconSize: 65,
+                icon: Icon(
+                  isLiveVoiceChat ? Icons.stop_circle : Icons.mic,
+                  color: isLiveVoiceChat
+                      ? Colors.redAccent
+                      : const Color(0xFFAA98FF),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'बातचीत खत्म करने के लिए बटन दबाएँ',
+                style: TextStyle(color: Colors.white70),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(chatText),
@@ -557,8 +622,16 @@ Future<void> stopLiveVoiceChat() async {
         actions: [
           IconButton(
             tooltip: "Live Voice Chat",
-            onPressed: isLiveVoiceChat ? stopLiveVoiceChat : startLiveVoiceChat,
-            icon: Icon(isLiveListening ? Icons.mic : Icons.record_voice_over, color: const Color(0xFFAA98FF)),
+            onPressed: () {
+              setState(() {
+                showLiveVoiceScreen = true;
+              });
+              startLiveVoiceChat();
+            },
+            icon: Icon(
+              isLiveListening ? Icons.mic : Icons.record_voice_over,
+              color: const Color(0xFFAA98FF),
+            ),
           ),
         ],
       ),
@@ -568,7 +641,7 @@ Future<void> stopLiveVoiceChat() async {
             child: messages.isEmpty
                 ? const Center(
                     child: Text(
-                     'LIFEOS AI is ready to chat!',
+                      'LIFEOS AI is ready to chat!',
                       style: TextStyle(fontSize: 18),
                     ),
                   )
@@ -587,8 +660,7 @@ Future<void> stopLiveVoiceChat() async {
                           margin: const EdgeInsets.symmetric(vertical: 6),
                           padding: const EdgeInsets.all(13),
                           constraints: BoxConstraints(
-                            maxWidth:
-                                MediaQuery.of(context).size.width * 0.8,
+                            maxWidth: MediaQuery.of(context).size.width * 0.8,
                           ),
                           decoration: BoxDecoration(
                             color: isUser
@@ -617,7 +689,7 @@ Future<void> stopLiveVoiceChat() async {
                     decoration: InputDecoration(
                       hintText:
                           translations[widget.language]?['hint'] ??
-                              'Type your message...',
+                          'Type your message...',
                       filled: true,
                       fillColor: const Color(0xFF222447),
                       border: OutlineInputBorder(
@@ -626,23 +698,23 @@ Future<void> stopLiveVoiceChat() async {
                     ),
                     onSubmitted: (_) => sendMessage(),
                   ),
-                ),IconButton(
-  onPressed: isLoading
-      ? null
-      : (isListening ? stopListening : startListening),
-  icon: Icon(
-    isListening ? Icons.mic : Icons.mic_none,
-    color: isListening ? Colors.redAccent : const Color(0xFFAA98FF),
-  ),
-),
-const SizedBox(width: 4),
+                ),
+                IconButton(
+                  onPressed: isLoading
+                      ? null
+                      : (isListening ? stopListening : startListening),
+                  icon: Icon(
+                    isListening ? Icons.mic : Icons.mic_none,
+                    color: isListening
+                        ? Colors.redAccent
+                        : const Color(0xFFAA98FF),
+                  ),
+                ),
+                const SizedBox(width: 4),
                 const SizedBox(width: 8),
                 IconButton(
                   onPressed: isLoading ? null : sendMessage,
-                  icon: const Icon(
-                    Icons.send,
-                    color: Color(0xFFAA98FF),
-                  ),
+                  icon: const Icon(Icons.send, color: Color(0xFFAA98FF)),
                 ),
               ],
             ),
