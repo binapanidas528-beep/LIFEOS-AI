@@ -118,6 +118,16 @@ class _HomeScreenState extends State<HomeScreen> {
         translations['English']![key]!;
   }
 
+  void openFeature(String title, String prompt) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            ChatScreen(language: selectedLanguage, featurePrompt: prompt),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -238,15 +248,54 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSpacing: 13,
               childAspectRatio: 1.15,
               children: [
-                FeatureCard(icon: Icons.lightbulb, title: t('earn')),
-                FeatureCard(icon: Icons.palette, title: t('creator')),
-                FeatureCard(icon: Icons.school, title: t('teacher')),
+                FeatureCard(
+                  icon: Icons.lightbulb,
+                  title: t('earn'),
+                  onTap: () => openFeature(
+                    t('earn'),
+                    'Act as an earning and career guide. Suggest realistic and legal online and offline earning methods, useful skills, and step-by-step ways to start. Never promise guaranteed income.',
+                  ),
+                ),
+                FeatureCard(
+                  icon: Icons.palette,
+                  title: t('creator'),
+                  onTap: () => openFeature(
+                    t('creator'),
+                    'Act as a professional Creator Studio assistant. Help create social media posts, video scripts, content ideas, captions, and creative plans.',
+                  ),
+                ),
+                FeatureCard(
+                  icon: Icons.school,
+                  title: t('teacher'),
+                  onTap: () => openFeature(
+                    t('teacher'),
+                    'Act as a friendly AI teacher. Explain topics simply, answer study questions, create quizzes, and prepare learning plans.',
+                  ),
+                ),
                 FeatureCard(
                   icon: Icons.account_balance_wallet,
                   title: t('money'),
+                  onTap: () => openFeature(
+                    t('money'),
+                    'Act as a personal budgeting assistant. Help plan budgets, track expenses, and suggest practical savings methods. Do not promise investment returns.',
+                  ),
                 ),
-                FeatureCard(icon: Icons.flag, title: t('mission')),
-                FeatureCard(icon: Icons.business, title: t('business')),
+                FeatureCard(
+                  icon: Icons.flag,
+                  title: t('mission'),
+                  onTap: () => openFeature(
+                    t('mission'),
+                    'Act as a daily productivity coach. Create achievable daily goals, tasks, routines, and progress plans.',
+                  ),
+                ),
+                FeatureCard(
+                  icon: Icons.business,
+                  title: t('business'),
+                  onTap: () => openFeature(
+                    t('business'),
+                    'Act as a practical business planning assistant. Suggest business ideas, estimated startup costs, possible profits with uncertainty, and step-by-step starting plans.',
+                  ),
+                ),
               ],
             ),
           ],
@@ -259,30 +308,40 @@ class _HomeScreenState extends State<HomeScreen> {
 class FeatureCard extends StatelessWidget {
   final IconData icon;
   final String title;
+  final VoidCallback onTap;
 
-  const FeatureCard({super.key, required this.icon, required this.title});
+  const FeatureCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF222447),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 35, color: const Color(0xFFAA98FF)),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF222447),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 35, color: const Color(0xFFAA98FF)),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -291,11 +350,13 @@ class FeatureCard extends StatelessWidget {
 class ChatScreen extends StatefulWidget {
   final String language;
   final bool startInLiveVoice;
+  final String? featurePrompt;
 
   const ChatScreen({
     super.key,
     required this.language,
     this.startInLiveVoice = false,
+    this.featurePrompt,
   });
 
   @override
@@ -402,7 +463,12 @@ class _ChatScreenState extends State<ChatScreen> {
       final response = await http.post(
         Uri.parse('https://lifeos-ai-gekn.onrender.com/chat'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'message': message, 'language': widget.language}),
+        body: jsonEncode({
+          'message': widget.featurePrompt == null
+              ? message
+              : '${widget.featurePrompt}\n\nUser Question: $message',
+          'language': widget.language,
+        }),
       );
 
       final data = jsonDecode(response.body);
