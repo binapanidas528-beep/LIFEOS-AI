@@ -187,18 +187,39 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 10),
                   Text(t('description')),
                   const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              ChatScreen(language: selectedLanguage),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.chat),
-                    label: Text(t('chat')),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  ChatScreen(language: selectedLanguage),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.chat),
+                        label: Text(t('chat')),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ChatScreen(
+                                language: selectedLanguage,
+                                startInLiveVoice: true,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.record_voice_over),
+                        label: const Text('Live Voice Chat'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -269,8 +290,13 @@ class FeatureCard extends StatelessWidget {
 
 class ChatScreen extends StatefulWidget {
   final String language;
+  final bool startInLiveVoice;
 
-  const ChatScreen({super.key, required this.language});
+  const ChatScreen({
+    super.key,
+    required this.language,
+    this.startInLiveVoice = false,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -298,6 +324,18 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     speech = stt.SpeechToText();
     initializeVoice();
+
+    if (widget.startInLiveVoice) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        setState(() {
+          showLiveVoiceScreen = true;
+        });
+
+        startLiveVoiceChat();
+      });
+    }
   }
 
   Future<void> startListening() async {
@@ -341,7 +379,7 @@ class _ChatScreenState extends State<ChatScreen> {
     debugPrint('LIFEOS Speech Available: $available');
 
     await flutterTts.awaitSpeakCompletion(true);
-    await flutterTts.setSpeechRate(0.45);
+    await flutterTts.setSpeechRate(0.53);
     await flutterTts.setVolume(1.0);
     await flutterTts.setPitch(1.0);
     final voices = await flutterTts.getVoices;
@@ -400,6 +438,10 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> speakAIReply(String text) async {
+    text = text
+        .replaceAll(RegExp(r'[*#_`]+'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     String voiceLanguage = 'hi-IN';
 
     switch (widget.language) {
