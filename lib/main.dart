@@ -440,17 +440,17 @@ class _ChatScreenState extends State<ChatScreen> {
     debugPrint('LIFEOS Speech Available: $available');
 
     await flutterTts.awaitSpeakCompletion(true);
-    await flutterTts.setSpeechRate(0.53);
+    await flutterTts.setSpeechRate(0.60);
     await flutterTts.setVolume(1.0);
     await flutterTts.setPitch(1.0);
     final voices = await flutterTts.getVoices;
     debugPrint('LIFEOS AVAILABLE VOICES: $voices');
   }
 
-  Future<void> sendMessage() async {
+  Future<String?> sendMessage() async {
     final message = messageController.text.trim();
 
-    if (message.isEmpty || isLoading) return;
+    if (message.isEmpty || isLoading) return null;
 
     setState(() {
       messages.add({'text': message, 'type': 'user'});
@@ -458,6 +458,8 @@ class _ChatScreenState extends State<ChatScreen> {
     });
 
     messageController.clear();
+
+    String? reply;
 
     try {
       final response = await http.post(
@@ -474,26 +476,28 @@ class _ChatScreenState extends State<ChatScreen> {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
-        setState(() {
-          messages.add({
-            'text': data['reply']?.toString() ?? 'कोई जवाब नहीं मिला।',
-            'type': 'ai',
-          });
-        });
+        reply = data['reply']?.toString() ?? 'कोई जवाब नहीं मिला।';
       } else {
-        setState(() {
-          messages.add({
-            'text': 'Server Error: ${data['detail'] ?? response.statusCode}',
-            'type': 'ai',
-          });
-        });
+        reply = 'Server Error: ${data['detail'] ?? response.statusCode}';
       }
-    } catch (e) {
-      if (!mounted) return;
+
+      if (!mounted) return reply;
 
       setState(() {
-        messages.add({'text': 'कनेक्शन में समस्या: $e', 'type': 'ai'});
+        messages.add({'text': reply!, 'type': 'ai'});
       });
+
+      return reply;
+    } catch (e) {
+      reply = 'कनेक्शन में समस्या: $e';
+
+      if (!mounted) return reply;
+
+      setState(() {
+        messages.add({'text': reply!, 'type': 'ai'});
+      });
+
+      return reply;
     } finally {
       if (mounted) {
         setState(() {
@@ -508,6 +512,9 @@ class _ChatScreenState extends State<ChatScreen> {
         .replaceAll(RegExp(r'[*#_`]+'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+
+    if (text.isEmpty || !mounted) return;
+
     String voiceLanguage = 'hi-IN';
 
     switch (widget.language) {
@@ -525,52 +532,25 @@ class _ChatScreenState extends State<ChatScreen> {
         break;
     }
 
-    if (!mounted) return;
-
     setState(() {
       isSpeaking = true;
     });
 
     try {
+      await flutterTts.stop();
       await flutterTts.setLanguage(voiceLanguage);
-
-      final voices = await flutterTts.getVoices;
-
-      final matchingVoices = (voices as List).where((voice) {
-        final locale = (voice['locale'] ?? '').toString().toLowerCase();
-
-        return locale == voiceLanguage.toLowerCase() ||
-            locale.startsWith(voiceLanguage.substring(0, 2).toLowerCase());
-      }).toList();
-
-      if (matchingVoices.isNotEmpty) {
-        final maleVoices = matchingVoices.where((voice) {
-          final gender = (voice['gender'] ?? '').toString().toLowerCase();
-          final name = (voice['name'] ?? '').toString().toLowerCase();
-
-          return gender == 'male' || name.contains('male');
-        }).toList();
-
-        final selectedVoice = maleVoices.isNotEmpty
-            ? maleVoices.first
-            : matchingVoices.first;
-
-        await flutterTts.setVoice({
-          'name': selectedVoice['name'].toString(),
-          'locale': selectedVoice['locale'].toString(),
-        });
-      }
+      await flutterTts.setSpeechRate(0.60);
+      await flutterTts.setVolume(1.0);
 
       await flutterTts.speak(text);
     } catch (e) {
-      debugPrint('LIFEOS Voice Selection Error: $e');
-      await flutterTts.speak(text);
-    }
-
-    if (mounted) {
-      setState(() {
-        isSpeaking = false;
-      });
+      debugPrint('LIFEOS TTS Error: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSpeaking = false;
+        });
+      }
     }
   }
 
@@ -618,23 +598,17 @@ class _ChatScreenState extends State<ChatScreen> {
             isLiveListening = false;
           });
 
-          final previousMessageCount = messages.length;
-          await sendMessage();
-
-          if (mounted &&
-              isLiveVoiceChat &&
-              messages.length >= previousMessageCount + 2 &&
-              messages.last['type'] == 'ai') {
-            final reply = messages.last['text'] ?? '';
-
-            if (reply.isNotEmpty) {
-              await speakAIReply(reply);
-            }
+            final reply = await sendMessage();
 
             if (mounted && isLiveVoiceChat) {
-              await startLiveVoiceChat();
+              if (reply != null && reply.isNotEmpty) {
+                await speakAIReply(reply);
+              }
+
+              if (mounted && isLiveVoiceChat) {
+                await startLiveVoiceChat();
+              }
             }
-          }
         },
       );
     } catch (e) {
