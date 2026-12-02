@@ -21,10 +21,13 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     message: str
     language: str = "Hindi"
-class MagicPlanRequest(BaseModel):
+class SmartCoachRequest(BaseModel):
     goal: str
+    mission_title: str
+    mission_description: str
+    difficulty_reason: str
     language: str = "Hindi"
-    conversation: list[dict[str, str]] | None = None
+    completed_missions: list[str] | None = None
 @app.get("/")
 def home():
     return {"status": "LIFEOS AI Backend is running"}
@@ -147,5 +150,96 @@ If the plan is ready, set needs_clarification to false and provide missions.
         logging.exception("MAGIC MODE API ERROR")
         raise HTTPException(
             status_code=500,
-            detail="Magic Mode is temporarily unavailable"
+                        detail="Magic Mode is temporarily unavailable"
+        )
+
+@app.post("/magic/coach")
+def magic_coach(request: SmartCoachRequest):
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Gemini API key is not configured"
+        )
+
+    if not request.goal.strip() or not request.mission_title.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Goal and mission title are required"
+        )
+
+    try:
+        client = genai.Client(api_key=api_key)
+
+        completed_text = json.dumps(
+            request.completed_missions or [],
+            ensure_ascii=False
+        )
+
+        prompt = f"""
+You are LIFEOS Smart Coach, a kind and practical AI coach.
+Reply in {request.language}.
+
+User's main goal:
+{request.goal}
+
+Mission that the user could not complete:
+{request.mission_title}
+
+Original mission description:
+{request.mission_description}
+
+Reason for difficulty:
+{request.difficulty_reason}
+
+Missions already completed:
+{completed_text}
+
+Your tasks:
+1. Never blame or discourage the user.
+2. Understand the difficulty.
+3. Suggest one simpler and achievable replacement mission.
+4. Keep the user's original goal in mind.
+5. Never remove or change completed missions.
+6. If the reason is unclear, ask one short question.
+
+Return ONLY valid JSON in this format:
+{{
+  "reply": "A supportive message",
+  "needs_clarification": false,
+  "new_mission": {{
+    "title": "Simpler mission title",
+    "description": "Clear steps for the new mission"
+  }}
+}}
+
+If clarification is needed, set needs_clarification to true
+and new_mission to null.
+"""
+
+        response = client.models.generate_content(
+            model="gemini-3.1-flash-lite",
+            contents=prompt,
+        )
+
+        cleaned_text = (response.text or "").strip()
+
+        if cleaned_text.startswith("```"):
+            cleaned_text = cleaned_text.split("\n", 1)[-1]
+            if cleaned_text.endswith("```"):
+                cleaned_text = cleaned_text[:-3].strip()
+
+        result = json.loads(cleaned_text)
+
+        if not isinstance(result, dict):
+            raise ValueError("Invalid Smart Coach response")
+
+        return result
+
+    except Exception:
+        logging.exception("SMART COACH API ERROR")
+        raise HTTPException(
+            status_code=500,
+            detail="Smart Coach is temporarily unavailable"
         )

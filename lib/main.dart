@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
-
+import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   runApp(const LifeOSApp());
 }
@@ -234,6 +234,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+                          SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => MagicModeScreen(
+                          language: selectedLanguage,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('LIFEOS Magic Mode'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF7659F5),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
             const SizedBox(height: 30),
             Text(
               t('tools'),
@@ -347,6 +369,456 @@ class FeatureCard extends StatelessWidget {
   }
 }
 
+class MagicModeScreen extends StatefulWidget {
+  final String language;
+
+  const MagicModeScreen({
+    super.key,
+    required this.language,
+  });
+
+  @override
+  State<MagicModeScreen> createState() => _MagicModeScreenState();
+}
+
+class _MagicModeScreenState extends State<MagicModeScreen> {
+  final TextEditingController goalController = TextEditingController();
+  final TextEditingController messageController = TextEditingController();
+
+  final List<Map<String, String>> conversation = [];
+  List<Map<String, dynamic>> missions = [];
+
+  String aiReply = '';
+  bool isLoading = false;
+  final Set<int> completedMissions = {};
+  static const String magicProgressKey = 'magic_completed_missions';
+  static const String magicGoalKey = 'magic_saved_goal';
+  static const String magicMissionsKey = 'magic_saved_missions';
+    @override
+  void initState() {
+    super.initState();
+    loadMagicProgress();
+  }
+
+  Future<void> saveMagicProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(magicGoalKey, goalController.text);
+    await prefs.setString(magicMissionsKey, jsonEncode(missions));
+    await prefs.setStringList(
+      magicProgressKey,
+      completedMissions.map((index) => index.toString()).toList(),
+    );
+  }
+
+  Future<void> loadMagicProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final savedGoal = prefs.getString(magicGoalKey);
+    final savedMissions = prefs.getString(magicMissionsKey);
+    final savedProgress = prefs.getStringList(magicProgressKey) ?? [];
+
+    if (!mounted) return;
+
+    setState(() {
+      goalController.text = savedGoal ?? '';
+
+      if (savedMissions != null) {
+        missions = List<Map<String, dynamic>>.from(
+          jsonDecode(savedMissions),
+        );
+      }
+
+      completedMissions
+        ..clear()
+        ..addAll(savedProgress.map((value) => int.parse(value)));
+    });
+  }
+  Future<void> sendToMagicMode({bool isFirstRequest = false}) async {
+    final userMessage = isFirstRequest
+        ? goalController.text.trim()
+        : messageController.text.trim();
+
+    if (userMessage.isEmpty || isLoading) return;
+
+    if (isFirstRequest) {
+      conversation.clear();
+      completedMissions.clear();
+      missions.clear();
+    }
+
+    setState(() {
+      isLoading = true;
+      conversation.add({
+        'role': 'user',
+        'content': userMessage,
+      });
+    });
+
+    messageController.clear();
+
+    try {
+      final response = await http.post(
+        Uri.parse('https://lifeos-ai-gekn.onrender.com/magic/plan'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'goal': goalController.text.trim(),
+          'language': widget.language,
+          'conversation': conversation,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+        final reply = data['reply']?.toString() ?? '';
+
+        setState(() {
+          aiReply = reply;
+          conversation.add({
+            'role': 'assistant',
+            'content': reply,
+          });
+
+          final result = data['missions'];
+          if (result is List) {
+            missions = result
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList();
+          }
+        });
+        await saveMagicProgress();
+      } else {
+        setState(() {
+          aiReply = 'Server Error: ${response.statusCode}';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        aiReply = 'Connection Error: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+  Future<void> askSmartCoach(int index) async {
+    if (index < 0 ||
+        index >= missions.length ||
+        completedMissions.contains(index) ||
+        isLoading) {
+      return;
+    }
+
+    final reasonController = TextEditingController();
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('LIFEOS Smart Coach'),
+        content: TextField(
+          controller: reasonController,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'यह Mission पूरा करने में क्या परेशानी आई?',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final value = reasonController.text.trim();
+              if (value.isNotEmpty) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Ask Coach'),
+          ),
+        ],
+      ),
+    );
+
+    reasonController.dispose();
+
+    if (reason == null || !mounted) return;
+
+    final mission = missions[index];
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      final response = await http.post(
+        Uri.parse('https://lifeos-ai-gekn.onrender.com/magic/coach'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'goal': goalController.text.trim(),
+          'mission_title': mission['title']?.toString() ?? '',
+          'mission_description':
+              mission['description']?.toString() ?? '',
+          'difficulty_reason': reason,
+          'language': widget.language,
+          'completed_missions': completedMissions
+              .map((i) => missions[i]['title']?.toString() ?? '')
+              .toList(),
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final newMission = data['new_mission'];
+
+        if (data['needs_clarification'] == true ||
+            newMission is! Map) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(data['reply']?.toString() ??
+                    'Coach को थोड़ी और जानकारी चाहिए।'),
+              ),
+            );
+          }
+        } else {
+          setState(() {
+            missions[index] = {
+              ...mission,
+              'title': newMission['title']?.toString() ??
+                  mission['title'],
+              'description':
+                  newMission['description']?.toString() ??
+                      mission['description'],
+            };
+          });
+
+          await saveMagicProgress();
+
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  data['reply']?.toString() ??
+                      'आपका Mission आसान कर दिया गया है!',
+                ),
+              ),
+            );
+          }
+        }
+      } else {
+        throw Exception('Server Error: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Smart Coach Error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+  @override
+  void dispose() {
+    goalController.dispose();
+    messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = missions.isEmpty
+        ? 0.0
+        : completedMissions.length / missions.length;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('LIFEOS Magic Mode'),
+        backgroundColor: const Color(0xFF292C65),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.auto_awesome,
+              size: 45,
+              color: Color(0xFFAA98FF),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Turn Your Goals Into Action!',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            TextField(
+              controller: goalController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'अपना Goal लिखें...',
+                filled: true,
+                fillColor: const Color(0xFF222447),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isLoading
+                    ? null
+                    : () => sendToMagicMode(isFirstRequest: true),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Create My Magic Plan'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF7659F5),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+            ),
+
+            if (isLoading) ...[
+              const SizedBox(height: 15),
+              const Center(child: CircularProgressIndicator()),
+            ],
+
+            if (aiReply.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              const Text(
+                'Magic AI Coach',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF222447),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(aiReply),
+              ),
+            ],
+
+            if (conversation.isNotEmpty) ...[
+              const SizedBox(height: 15),
+              TextField(
+                controller: messageController,
+                decoration: InputDecoration(
+                  hintText: 'AI Coach को जवाब दें...',
+                  filled: true,
+                  fillColor: const Color(0xFF222447),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.send),
+                    onPressed: isLoading
+                        ? null
+                        : () => sendToMagicMode(),
+                  ),
+                ),
+                onSubmitted: (_) => sendToMagicMode(),
+              ),
+            ],
+
+            if (missions.isNotEmpty) ...[
+              const SizedBox(height: 28),
+              const Text(
+                'Your Daily Missions',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${completedMissions.length} / ${missions.length} Missions Completed',
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: progress),
+              const SizedBox(height: 12),
+
+              ...List.generate(missions.length, (index) {
+                final mission = missions[index];
+
+                return Card(
+  color: const Color(0xFF222447),
+  child: Column(
+    children: [
+      CheckboxListTile(
+        value: completedMissions.contains(index),
+        activeColor: const Color(0xFF7659F5),
+        title: Text(
+          'Day ${mission['day'] ?? index + 1}: ${mission['title'] ?? 'Mission'}',
+        ),
+        subtitle: Text(
+          mission['description']?.toString() ?? '',
+        ),
+        onChanged: (value) {
+          setState(() {
+            if (value == true) {
+              completedMissions.add(index);
+            } else {
+              completedMissions.remove(index);
+            }
+          });
+          saveMagicProgress();
+        },
+      ),
+
+      if (!completedMissions.contains(index))
+        Padding(
+          padding: const EdgeInsets.only(
+            left: 16,
+            right: 16,
+            bottom: 12,
+          ),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: isLoading
+                  ? null
+                  : () => askSmartCoach(index),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Need Help?'),
+            ),
+          ),
+        ),
+    ],
+  ),
+);
+                }),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+  }
 class ChatScreen extends StatefulWidget {
   final String language;
   final bool startInLiveVoice;
