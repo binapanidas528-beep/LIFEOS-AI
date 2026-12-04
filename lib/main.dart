@@ -601,16 +601,24 @@ class _MagicModeScreenState extends State<MagicModeScreen> {
 
           await saveMagicProgress();
 
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  data['reply']?.toString() ??
-                      'आपका Mission आसान कर दिया गया है!',
-                ),
-              ),
-            );
-          }
+         if (mounted) {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('LIFEOS Smart Coach'),
+      content: Text(
+        data['reply']?.toString() ??
+            'आपका Mission आसान कर दिया गया है!',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+}
         }
       } else {
         throw Exception('Server Error: ${response.statusCode}');
